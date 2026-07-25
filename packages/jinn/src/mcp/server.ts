@@ -114,8 +114,18 @@ export { gatewayGet, gatewayRequest, JinnMcpToolError, type JinnMcpContext, type
  * revisit the SDK question only if a future group needs capabilities beyond
  * tools/list + tools/call (resources, prompts, progress).
  */
-export function buildTools(opts?: { notesEnabled?: boolean; workflowAttempt?: boolean }): JinnMcpTool[] {
+export function buildTools(opts?: {
+  notesEnabled?: boolean;
+  workflowAttempt?: boolean;
+  workflowsEnabled?: boolean;
+}): JinnMcpTool[] {
   const notesEnabled = opts?.notesEnabled ?? true;
+  // The workflow authoring tools carry by far the largest schemas in the
+  // manifest — plan/create/update/validate together are ~14.5KB, over half the
+  // whole tools payload, and that payload is re-sent on every request. Installs
+  // that never author workflows pay it on every turn for nothing. Defaults to
+  // enabled so existing behaviour is unchanged.
+  const workflowsEnabled = opts?.workflowsEnabled ?? true;
   return [
     ...buildOrgTools(),
     ...buildSessionTools(),
@@ -129,7 +139,7 @@ export function buildTools(opts?: { notesEnabled?: boolean; workflowAttempt?: bo
     ...buildApprovalTools(),
     ...buildFileTools(),
     ...buildConnectorTools(),
-    ...buildWorkflowTools({ attemptCompletion: opts?.workflowAttempt === true }),
+    ...(workflowsEnabled ? buildWorkflowTools({ attemptCompletion: opts?.workflowAttempt === true }) : []),
   ];
 }
 
@@ -139,6 +149,16 @@ export function notesEnabledFromConfig(): boolean {
     return loadConfig().gateway.notesEnabled === true;
   } catch {
     return false;
+  }
+}
+
+/** Workflow authoring tools are on unless explicitly disabled — absent config
+ *  must not silently remove a capability an install already depends on. */
+export function workflowsEnabledFromConfig(): boolean {
+  try {
+    return loadConfig().gateway.workflowsEnabled !== false;
+  } catch {
+    return true;
   }
 }
 
@@ -288,6 +308,7 @@ export function runJinnMcpServer(opts?: {
   };
   const tools = buildTools({
     notesEnabled: notesEnabledFromConfig(),
+    workflowsEnabled: workflowsEnabledFromConfig(),
     workflowAttempt: opts?.workflowAttempt ?? process.env[JINN_WORKFLOW_ATTEMPT_ENV] === "1",
   });
   const input = opts?.input ?? process.stdin;

@@ -827,6 +827,10 @@ export interface JinnConfig {
     streaming?: boolean;
     /** Expose the editable Notes feature. Defaults to false while the implementation stays dormant. */
     notesEnabled?: boolean;
+    /** Expose the workflow authoring tools (plan/create/update/validate) over MCP.
+     *  Defaults to true. Their schemas are over half the MCP tool payload, which is
+     *  re-sent every request — set false on installs that never author workflows. */
+    workflowsEnabled?: boolean;
     /** Opt-in unsafe local convenience: allow POST /api/files to write a custom managed path. Default false. */
     allowFileCustomPaths?: boolean;
     /** Opt-in unsafe local convenience: allow POST /api/files {open:true} to open uploaded files. Default false. */
